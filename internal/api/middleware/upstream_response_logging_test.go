@@ -62,7 +62,7 @@ func TestLocalErrorsAreSeparateFromUpstreamResponses(t *testing.T) {
 						requestInfo:    &RequestInfo{URL: "/v1/chat/completions", Method: http.MethodPost, Timestamp: time.Now()},
 					}
 					ctx := context.WithValue(context.Background(), "gin", c)
-					cfg := &config.Config{SDKConfig: config.SDKConfig{RequestLog: fullLog}}
+					cfg := &config.Config{ErrorLogsUpstreamResponses: true, SDKConfig: config.SDKConfig{RequestLog: fullLog}}
 					helps.RecordAPIRequest(ctx, cfg, helps.UpstreamRequestLog{URL: "https://upstream.example/generate", Method: http.MethodPost})
 					first := `data: {"response":{"candidates":[{"content":{"parts":[{"thoughtSignature":"signature","text":""}]}}]}}`
 					last := `data: {"response":{"usageMetadata":{"promptTokenCount":42,"totalTokenCount":42}}}`

@@ -2747,7 +2747,7 @@ func TestXAIWebsocketReconnectUpgradeRejectionRecordedWhenRequestLogDisabled(t *
 
 	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx := context.WithValue(context.Background(), "gin", ginCtx)
-	exec := NewXAIWebsocketsExecutor(&config.Config{})
+	exec := NewXAIWebsocketsExecutor(&config.Config{ErrorLogsUpstreamResponses: true})
 	exec.store = &codexWebsocketSessionStore{sessions: make(map[string]*codexWebsocketSession)}
 	auth := &cliproxyauth.Auth{
 		ID:       "xai-ws-reconnect",
@@ -2833,7 +2833,7 @@ func TestXAIWebsocketReconnectUpgradeRejectionRecordedWhenRequestLogDisabled(t *
 
 		subGinCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 		subCtx := context.WithValue(context.Background(), "gin", subGinCtx)
-		subExec := NewXAIWebsocketsExecutor(&config.Config{})
+		subExec := NewXAIWebsocketsExecutor(&config.Config{ErrorLogsUpstreamResponses: true})
 		subExec.store = &codexWebsocketSessionStore{sessions: make(map[string]*codexWebsocketSession)}
 		_, errSub := subExec.ExecuteStream(
 			subCtx,
@@ -2906,7 +2906,7 @@ func TestXAIWebsocketReconnectUpgradeRejectionRecordedWhenRequestLogDisabled(t *
 
 				initGinCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 				initCtx := context.WithValue(context.Background(), "gin", initGinCtx)
-				initExec := NewXAIWebsocketsExecutor(&config.Config{})
+				initExec := NewXAIWebsocketsExecutor(&config.Config{ErrorLogsUpstreamResponses: true})
 				initExec.store = &codexWebsocketSessionStore{sessions: make(map[string]*codexWebsocketSession)}
 				_, errInit := initExec.ExecuteStream(
 					initCtx,

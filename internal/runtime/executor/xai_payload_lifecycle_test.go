@@ -47,7 +47,7 @@ func TestXAIPayloadTransportRetryReusesFinalFrame(t *testing.T) {
 		}
 	}
 	defer func() { testWebsocketWritePayloadHook = nil }()
-	cfg := &config.Config{Payload: config.PayloadConfig{
+	cfg := &config.Config{ErrorLogsUpstreamResponses: true, Payload: config.PayloadConfig{
 		Replace: []config.PayloadReplaceRule{{Models: []config.PayloadModelRule{{Name: "*"}}, Target: config.PayloadReplaceTarget{Role: "user", All: true}, Replacements: []config.PayloadReplacement{{"hero": "hero!"}}}},
 		Filter:  []config.PayloadFilterRule{{Models: []config.PayloadModelRule{{Name: "*"}}, Params: []string{"input.0"}}},
 	}}

@@ -8622,7 +8622,7 @@ func TestXAIExecutorPreservesPartialUpstreamBodyOnReadErrorWhenRequestLogDisable
 
 			ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 			ctx := context.WithValue(context.Background(), "gin", ginCtx)
-			exec := NewXAIExecutor(&config.Config{})
+			exec := NewXAIExecutor(&config.Config{ErrorLogsUpstreamResponses: true})
 			auth := &cliproxyauth.Auth{
 				Provider:   "xai",
 				Attributes: map[string]string{"base_url": server.URL},

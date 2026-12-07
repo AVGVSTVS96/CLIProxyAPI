@@ -25,6 +25,7 @@ func TestCodexSearchReadErrorDiagnosticInDownstreamLog(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			server := newTestServer(t)
 			server.cfg.RequestLog = fullLog
+			server.cfg.ErrorLogsUpstreamResponses = true
 			server.handlers.AuthManager.SetConfig(&config.Config{Home: config.HomeConfig{Enabled: true}})
 			server.handlers.AuthManager.PublishHomeDispatch(&codexSearchHomeDispatcher{}, executionregistry.New(), 1)
 			server.handlers.AuthManager.RegisterExecutor(&codexSearchCaptureExecutor{

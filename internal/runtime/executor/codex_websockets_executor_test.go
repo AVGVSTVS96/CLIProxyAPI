@@ -3441,6 +3441,7 @@ func TestCodexWebsocketReconnectUpgradeRejectionRecordedWhenRequestLogDisabled(t
 			ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 			ctx := context.WithValue(context.Background(), "gin", ginCtx)
 			exec := NewCodexWebsocketsExecutor(&config.Config{
+				ErrorLogsUpstreamResponses: true,
 				SDKConfig: config.SDKConfig{
 					DisableImageGeneration: config.DisableImageGenerationAll,
 				},

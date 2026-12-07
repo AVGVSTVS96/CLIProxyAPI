@@ -302,7 +302,7 @@ func TestCopilotExecutorLogsUpstreamHTTPErrorInFullAndDeferredModes(t *testing.T
 				}, nil
 			}))
 
-			cfg := &config.Config{SDKConfig: config.SDKConfig{RequestLog: requestLog}}
+			cfg := &config.Config{ErrorLogsUpstreamResponses: true, SDKConfig: config.SDKConfig{RequestLog: requestLog}}
 			e := NewCopilotExecutor(cfg)
 			auth := copilotLoggingTestAuth(t, model, copilot.Chat)
 			req := cliproxyexecutor.Request{
@@ -656,7 +656,7 @@ func TestCopilotExecutorStreamLoggingIsolatesCanceledRequestOnGinReuse(t *testin
 				ginCtx.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
 
 				requestLog := mode == "full_memory_backed" || mode == "full_file_backed"
-				cfg := &config.Config{SDKConfig: config.SDKConfig{RequestLog: requestLog}}
+				cfg := &config.Config{ErrorLogsUpstreamResponses: true, SDKConfig: config.SDKConfig{RequestLog: requestLog}}
 				e := NewCopilotExecutor(cfg)
 				auth := copilotLoggingTestAuth(t, model, copilot.Chat)
 

@@ -68,7 +68,7 @@ func newInteractionsStreamResponse(body io.ReadCloser) *http.Response {
 func newGeminiInteractionsTestExecutorAndAuth() (interface {
 	ExecuteStream(context.Context, *cliproxyauth.Auth, cliproxyexecutor.Request, cliproxyexecutor.Options) (*cliproxyexecutor.StreamResult, error)
 }, *cliproxyauth.Auth) {
-	exec := NewGeminiInteractionsExecutor(&config.Config{})
+	exec := NewGeminiInteractionsExecutor(&config.Config{ErrorLogsUpstreamResponses: true})
 	auth := &cliproxyauth.Auth{
 		ID:       "gemini-interactions-test",
 		Provider: "gemini-interactions",
@@ -83,7 +83,7 @@ func newGeminiInteractionsTestExecutorAndAuth() (interface {
 func newGeminiVertexInteractionsTestExecutorAndAuth() (interface {
 	ExecuteStream(context.Context, *cliproxyauth.Auth, cliproxyexecutor.Request, cliproxyexecutor.Options) (*cliproxyexecutor.StreamResult, error)
 }, *cliproxyauth.Auth) {
-	exec := NewGeminiVertexExecutor(&config.Config{})
+	exec := NewGeminiVertexExecutor(&config.Config{ErrorLogsUpstreamResponses: true})
 	auth := &cliproxyauth.Auth{
 		ID:       "vertex-interactions-test",
 		Provider: "vertex",

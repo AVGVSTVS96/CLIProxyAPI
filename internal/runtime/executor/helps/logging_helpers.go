@@ -222,7 +222,7 @@ func deferAPIRequest(ginCtx *gin.Context, info UpstreamRequestLog) {
 }
 
 func deferredResponseCaptureEnabled(ctx context.Context, cfg *config.Config) bool {
-	if cfg == nil || cfg.CommercialMode || cfg.RequestLog {
+	if cfg == nil || cfg.CommercialMode || cfg.RequestLog || !cfg.ErrorLogsUpstreamResponses {
 		return false
 	}
 	return !logging.DeferredAPIRequestCaptureDisabled(ctx)
@@ -632,7 +632,9 @@ func RecordAPIWebsocketRequest(ctx context.Context, cfg *config.Config, info Ups
 		return
 	}
 	if !cfg.RequestLog {
-		RecordAPIRequest(ctx, cfg, info)
+		if cfg.ErrorLogsUpstreamResponses {
+			RecordAPIRequest(ctx, cfg, info)
+		}
 		return
 	}
 	ginCtx := ginContextFrom(ctx)

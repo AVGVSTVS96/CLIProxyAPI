@@ -174,11 +174,32 @@ func TestRecordAPIResponseMetadataStoresHeadersWhenRequestLogDisabled(t *testing
 	}
 }
 
-func TestDeferredAPIResponseCapturedAndAlignedAcrossAttempts(t *testing.T) {
+func TestDeferredAPIResponseNotCapturedByDefault(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx := context.WithValue(context.Background(), "gin", ginCtx)
 	cfg := &config.Config{}
+
+	RecordAPIRequest(ctx, cfg, UpstreamRequestLog{URL: "https://api.example.com/v1/messages", Method: http.MethodPost, Body: []byte(`{"a":1}`)})
+	RecordAPIResponseMetadata(ctx, cfg, http.StatusBadGateway, http.Header{"Content-Type": []string{"application/json"}})
+	AppendAPIResponseChunk(ctx, cfg, []byte(`{"error":"upstream body"}`))
+	RecordAPIResponseError(ctx, cfg, errors.New("stream disconnected"))
+	RecordAPIWebsocketRequest(ctx, cfg, UpstreamRequestLog{URL: "wss://api.example.com/v1/responses", Body: []byte(`{"ws":1}`)})
+
+	capture := deferredResponseCaptureFrom(ginCtx)
+	if capture.HasPayload() {
+		t.Fatalf("upstream response captured with error-logs-upstream-responses unset:\n%s", capture.RenderAPIResponse())
+	}
+	if capture.AttemptCount() != 1 {
+		t.Fatalf("deferred attempts = %d, want only the HTTP request", capture.AttemptCount())
+	}
+}
+
+func TestDeferredAPIResponseCapturedAndAlignedAcrossAttempts(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx := context.WithValue(context.Background(), "gin", ginCtx)
+	cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 
 	// Attempt 1: request recorded, then aborted before any upstream response arrives.
 	RecordAPIRequest(ctx, cfg, UpstreamRequestLog{
@@ -266,7 +287,7 @@ func TestDeferredAPIResponseBodyTruncatedAndBoundedAcrossAttempts(t *testing.T) 
 	gin.SetMode(gin.TestMode)
 	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx := context.WithValue(context.Background(), "gin", ginCtx)
-	cfg := &config.Config{}
+	cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 
 	// Pass a 2 MiB slice to verify truncation copies into a bounded buffer rather
 	// than retaining the multi-megabyte backing array.
@@ -312,7 +333,7 @@ func TestDeferredAPIResponseBoundsLargeErrorsHeadersAndRetries(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx := context.WithValue(context.Background(), "gin", ginCtx)
-	cfg := &config.Config{}
+	cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 
 	giantErr := errors.New(strings.Repeat("e", 2<<20))
 	giantHeaders := http.Header{

@@ -1231,7 +1231,7 @@ func TestRequestLoggingMiddlewareErrorLogKeepsUpstreamResponseWhenRequestLogDisa
 	t.Run("non-stream WriteErrorResponse keeps per-attempt upstream status masked headers body and error", func(t *testing.T) {
 		logsDir := t.TempDir()
 		logger := logging.NewFileRequestLogger(false, logsDir, "", 10)
-		cfg := &config.Config{}
+		cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 		baseHandler := handlers.NewBaseAPIHandlers(&cfg.SDKConfig, nil)
 		largeAttemptTwoBody := "data: {\"type\":\"response.created\",\"id\":\"resp_2\"}\n\n" + strings.Repeat("x", 70*1024)
 
@@ -1328,7 +1328,7 @@ func TestRequestLoggingMiddlewareErrorLogKeepsUpstreamResponseWhenRequestLogDisa
 	t.Run("mid-stream SSE error keeps upstream response in error log", func(t *testing.T) {
 		logsDir := t.TempDir()
 		logger := logging.NewFileRequestLogger(false, logsDir, "", 10)
-		cfg := &config.Config{}
+		cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 
 		router := gin.New()
 		router.Use(RequestLoggingMiddleware(logger))
@@ -1379,7 +1379,7 @@ func TestRequestLoggingMiddlewareErrorLogKeepsUpstreamResponseWhenRequestLogDisa
 	t.Run("rejected upstream websocket upgrade keeps handshake request and response in error log", func(t *testing.T) {
 		logsDir := t.TempDir()
 		logger := logging.NewFileRequestLogger(false, logsDir, "", 10)
-		cfg := &config.Config{}
+		cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 
 		router := gin.New()
 		router.Use(RequestLoggingMiddleware(logger))
@@ -1430,7 +1430,7 @@ func TestRequestLoggingMiddlewareErrorLogKeepsUpstreamResponseWhenRequestLogDisa
 	t.Run("successful request with request-log off writes no log file", func(t *testing.T) {
 		logsDir := t.TempDir()
 		logger := logging.NewFileRequestLogger(false, logsDir, "", 10)
-		cfg := &config.Config{}
+		cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 
 		router := gin.New()
 		router.Use(RequestLoggingMiddleware(logger))
@@ -1494,7 +1494,7 @@ func TestRequestLoggingMiddlewareIsolatesDeferredResponseAcrossStreamCancelAndGi
 	t.Run("late stream producer after cancel does not pollute reused Gin context", func(t *testing.T) {
 		logsDir := t.TempDir()
 		logger := logging.NewFileRequestLogger(false, logsDir, "", 10)
-		cfg := &config.Config{}
+		cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 		baseHandler := handlers.NewBaseAPIHandlers(&cfg.SDKConfig, nil)
 
 		const cancelledTurns = 8
@@ -1597,7 +1597,7 @@ func TestRequestLoggingMiddlewareIsolatesDeferredResponseAcrossStreamCancelAndGi
 	t.Run("concurrent stream producer during Finalize is race-free", func(t *testing.T) {
 		logsDir := t.TempDir()
 		logger := logging.NewFileRequestLogger(false, logsDir, "", 10)
-		cfg := &config.Config{}
+		cfg := &config.Config{ErrorLogsUpstreamResponses: true}
 		baseHandler := handlers.NewBaseAPIHandlers(&cfg.SDKConfig, nil)
 
 		producerStarted := make(chan struct{})

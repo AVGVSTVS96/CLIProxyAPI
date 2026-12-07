@@ -296,7 +296,7 @@ func TestCodexExecutorPreservesPartialNon2xxBodyAndReadErrorWhenRequestLogDisabl
 
 			ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
 			ctx := context.WithValue(context.Background(), "gin", ginCtx)
-			executor := NewCodexExecutor(&config.Config{})
+			executor := NewCodexExecutor(&config.Config{ErrorLogsUpstreamResponses: true})
 			_, errExec := executor.Execute(ctx, codexOAuthTestAuth(server.URL), cliproxyexecutor.Request{
 				Model:   "gpt-5.5",
 				Payload: []byte(`{"model":"gpt-5.5","input":[{"type":"message","role":"user","content":"hi"}]}`),

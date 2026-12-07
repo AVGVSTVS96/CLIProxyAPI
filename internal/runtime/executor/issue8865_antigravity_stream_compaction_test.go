@@ -787,6 +787,7 @@ func TestIssue8865_CompactionValidationPreservesCreditsFailureAndPublishesFailur
 					defer server.Close()
 
 					cfg := newIssue7882PooledConfig("6h", true)
+					cfg.ErrorLogsUpstreamResponses = true
 					exec := NewAntigravityExecutor(cfg)
 					auth := newIssue7882Auth("ag-8865-cmp-"+tcName, server.URL)
 					t.Cleanup(func() {
@@ -885,6 +886,7 @@ func TestIssue8865_CompactionValidationPreservesCreditsFailureAndPublishesFailur
 			defer server.Close()
 
 			cfg := newIssue7882PooledConfig("6h", true)
+			cfg.ErrorLogsUpstreamResponses = true
 			exec := NewAntigravityExecutor(cfg)
 			auth := newIssue7882Auth("ag-8865-cmp-ok-"+m.name, server.URL)
 			t.Cleanup(func() {
