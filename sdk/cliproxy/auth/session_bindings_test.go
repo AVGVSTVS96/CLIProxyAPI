@@ -1,12 +1,15 @@
 package auth
 
 import (
+	"context"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
 func TestSessionCacheRestoreKeepsLiveBindingsAndOrder(t *testing.T) {
@@ -85,5 +88,48 @@ func TestSessionBindingsLiveInTheRunStateDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(state, sessionBindingsFile)); !os.IsNotExist(err) {
 		t.Fatalf("bindings also written to the state dir: %v", err)
+	}
+}
+
+// A bindings file written by the fork before caller scopes (no callerScope, unscoped aliases)
+// still routes an authenticated session to its account after the upgrade.
+func TestSessionBindingsFromBeforeCallerScopesSurviveUpgrade(t *testing.T) {
+	dir := resetPool(t)
+	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano)
+	// Written by origin/main 29e3d01a2 after a Claude Code session bound to auth-b.
+	old := `[{"authId":"auth-a","expiresAt":"` + expires + `","aliases":["claude::claude:other::claude-sonnet-5-5"],"sessionId":"claude:other","provider":"claude"},` +
+		`{"authId":"auth-b","expiresAt":"` + expires + `","aliases":["claude::claude:sess-1::claude-sonnet-5-5"],"sessionId":"claude:sess-1","provider":"claude"}]`
+	if err := os.WriteFile(filepath.Join(dir, sessionBindingsFile), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	selector := NewSessionAffinitySelector(&RoundRobinSelector{})
+	defer selector.Stop()
+	m := NewManager(nil, selector, nil)
+	if restored, err := m.RestoreSessionBindings(); err != nil || restored != 2 {
+		t.Fatalf("RestoreSessionBindings = %d, %v", restored, err)
+	}
+
+	auths := []*Auth{{ID: "auth-a", Provider: "claude"}, {ID: "auth-b", Provider: "claude"}}
+	pick := func() string {
+		t.Helper()
+		got, err := selector.Pick(context.Background(), "claude", "claude-sonnet-5-5", cliproxyexecutor.Options{
+			Headers:  http.Header{"X-Claude-Code-Session-Id": []string{"sess-1"}},
+			Metadata: map[string]any{cliproxyexecutor.CallerScopeMetadataKey: "scope-a"},
+		}, auths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.ID
+	}
+	for turn := 1; turn <= 3; turn++ {
+		if got := pick(); got != "auth-b" {
+			t.Fatalf("turn %d after upgrade picked %q, want the bound auth-b", turn, got)
+		}
+	}
+	for _, saved := range m.sessionCache().Snapshot() {
+		if saved.SessionID == "claude:sess-1" && saved.CallerScope != "scope-a" {
+			t.Fatalf("binding not re-saved under the caller scope: %+v", saved)
+		}
 	}
 }

@@ -1965,6 +1965,7 @@ func (s *SessionAffinitySelector) pick(ctx context.Context, provider, model stri
 
 	modelKey := canonicalModelKey(model)
 	callerScope := sessionMetadataString(opts.Metadata, cliproxyexecutor.CallerScopeMetadataKey)
+	s.cache.adoptUnscopedBindings(callerScope, append([]string{primaryID, fallbackID}, aliasIDs...)...)
 	canonicalID := primaryID
 	cacheKey := sessionAffinityCacheKey(provider, primaryID, modelKey, callerScope)
 	canonicalCacheKey := cacheKey

@@ -26,6 +26,8 @@ type sessionBinding struct {
 	primaryKeySessionIDs map[string]string
 	provider             string
 	sequence             uint64
+	// unscoped marks a binding restored from a file written before caller scopes existed.
+	unscoped bool
 }
 
 // sessionEntry stores an auth binding, its identifier aliases, and expiration.
@@ -2151,7 +2153,7 @@ func (c *SessionCache) Restore(saved []SavedSessionBinding) int {
 		if entry.AuthID == "" || len(aliases) == 0 || !now.Before(entry.ExpiresAt) {
 			continue
 		}
-		binding := sessionBinding{callerScope: entry.CallerScope, sessionID: entry.SessionID, provider: entry.Provider}
+		binding := sessionBinding{callerScope: entry.CallerScope, sessionID: entry.SessionID, provider: entry.Provider, unscoped: entry.CallerScope == ""}
 		if binding.sessionID != "" && binding.provider != "" {
 			c.bindingSequence++
 			binding.sequence = c.bindingSequence
@@ -2160,4 +2162,47 @@ func (c *SessionCache) Restore(saved []SavedSessionBinding) int {
 		restored++
 	}
 	return restored
+}
+
+// adoptUnscopedBindings moves bindings restored without a caller scope into callerScope,
+// so sessions bound before caller scopes existed keep their account once their caller returns.
+func (c *SessionCache) adoptUnscopedBindings(callerScope string, sessionIDs ...string) {
+	if c == nil || callerScope == "" || !c.hasUnscopedBinding(sessionIDs) {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.ensureInitializedLocked()
+	for _, sid := range sessionIDs {
+		for key := range c.sessionGroups[sid] {
+			group, ok := c.groups[key]
+			if !ok || !group.binding.unscoped {
+				continue
+			}
+			c.removeAliasGroupLocked(group)
+			aliases := make([]string, 0, len(group.aliases))
+			for _, alias := range group.aliases {
+				scoped := callerScope + "\x00" + alias
+				if _, taken := c.entries[scoped]; !taken {
+					aliases = append(aliases, scoped)
+				}
+			}
+			binding := group.binding
+			binding.callerScope, binding.unscoped = callerScope, false
+			c.replaceAliasGroupsLocked(group.authID, group.expiresAt, aliases, binding, group.crossAccount)
+		}
+	}
+}
+
+func (c *SessionCache) hasUnscopedBinding(sessionIDs []string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	for _, sid := range sessionIDs {
+		for key := range c.sessionGroups[sid] {
+			if c.groups[key].binding.unscoped {
+				return true
+			}
+		}
+	}
+	return false
 }
