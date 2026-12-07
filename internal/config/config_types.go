@@ -753,6 +753,12 @@ func (cfg *Config) EffectiveKVStoreTTLRefreshThreshold() float64 {
 	return cfg.KVStore.EffectiveTTLRefreshThreshold()
 }
 
+// TunnelConfig controls the multi-tenant WebSocket relay at GET /v1/tunnel.
+type TunnelConfig struct {
+	// Enabled mounts /v1/tunnel at startup (default: false).
+	Enabled bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+}
+
 // DiscoveryConfig controls local network mDNS / DNS-SD service advertising.
 type DiscoveryConfig struct {
 	// Enabled toggles mDNS service advertising on the local network (default: false).

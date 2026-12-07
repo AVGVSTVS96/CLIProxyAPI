@@ -77,6 +77,9 @@ type Config struct {
 	// Discovery configures local network mDNS / DNS-SD service advertising.
 	Discovery DiscoveryConfig `yaml:"discovery" json:"discovery"`
 
+	// Tunnel configures the GET /v1/tunnel WebSocket relay.
+	Tunnel TunnelConfig `yaml:"tunnel,omitempty" json:"tunnel,omitempty"`
+
 	// KVStore configures the local bbolt key-value store.
 	KVStore KVStoreConfig `yaml:"kv-store" json:"kv-store"`
 

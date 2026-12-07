@@ -2,6 +2,8 @@
 
 CLIProxyAPI provides a built-in, multi-tenant, many-to-many **WebSocket Tunnel** (`GET /v1/tunnel`) that relays opaque packets between authenticated **Client** and **Server** devices. CLIProxyAPI acts strictly as a zero-inspection packet switch: it enforces `access.api-keys` tenant isolation, tracks online device topology, verifies sender identity headers, and forwards payloads without inspecting or mutating business content.
 
+The tunnel is off by default. Set `server.tunnel.enabled: true` and restart to mount `/v1/tunnel`.
+
 ---
 
 ## 1. Architecture & Core Guarantees

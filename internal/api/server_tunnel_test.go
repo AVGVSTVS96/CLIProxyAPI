@@ -29,7 +29,23 @@ func newTestTunnelAPIServer(t *testing.T, cfg *config.Config, opts ...ServerOpti
 	gin.SetMode(gin.TestMode)
 	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
 	allOpts := append([]ServerOption{WithRequestLoggerFactory(nil)}, opts...)
+	cfg.Tunnel.Enabled = true
 	return NewServer(cfg, auth.NewManager(nil, nil, nil), sdkaccess.NewManager(), cfgPath, allOpts...)
+}
+
+func TestServerWebsocketTunnel_NotMountedByDefault(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{SDKConfig: config.SDKConfig{APIKeys: []string{"key-a"}}}
+	apiSrv := NewServer(cfg, auth.NewManager(nil, nil, nil), sdkaccess.NewManager(), filepath.Join(t.TempDir(), "config.yaml"), WithRequestLoggerFactory(nil))
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(method, "/v1/tunnel", nil)
+		req.Header.Set("Authorization", "Bearer key-a")
+		apiSrv.Handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("%s /v1/tunnel status = %d, want 404 when server.tunnel.enabled is unset", method, rec.Code)
+		}
+	}
 }
 
 func dialServerTunnel(t *testing.T, baseURL, apiKey string, role wstunnel.Role, uuid, name string) *websocket.Conn {

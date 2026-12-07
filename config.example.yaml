@@ -104,6 +104,11 @@ server:
     #   exclude: []                     # Additional interface patterns to exclude
     # auth-required: true               # Advertise auth=1 (credentials required)
 
+  # WebSocket relay at GET /v1/tunnel (docs/websocket-tunnel.md). Mounted only when
+  # enabled at startup; toggling it requires a restart (default: false).
+  tunnel:
+    enabled: false
+
   # Local persistent KV store settings (bbolt) and global cache retention defaults.
   # Local bbolt settings (disabled/path/sync-mode/sync-interval/ttl-refresh-threshold)
   # are ignored when Home mode is enabled.
