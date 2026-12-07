@@ -1347,8 +1347,8 @@ oauth:
 
     # Claude OAuth login behavior.
     # claude:
-    #   # Include the org:create_api_key scope during new Claude OAuth logins (default: true).
-    #   # Set to false to request only the five user:* scopes (note: claude.ai may require org:create_api_key).
+    #   # Include the org:create_api_key scope during new Claude OAuth logins (default: false).
+    #   # By default only the five user:* scopes are requested; set true to match native Claude Code.
     #   oauth-include-create-api-key: true
 
     # Codex provider behavior.

@@ -209,10 +209,10 @@ type ClaudeAuth struct {
 }
 
 func resolveClaudeAuthorizeScope(cfg *config.Config) string {
-	if cfg != nil && !cfg.Claude.OAuthIncludeCreateAPIKeyEnabled() {
-		return ClaudeOAuthScope
+	if cfg != nil && cfg.Claude.OAuthIncludeCreateAPIKeyEnabled() {
+		return claudeOAuthAuthorizeScope
 	}
-	return claudeOAuthAuthorizeScope
+	return ClaudeOAuthScope
 }
 
 // NewClaudeAuth creates a new Anthropic authentication service.
@@ -371,7 +371,7 @@ func (o *ClaudeAuth) GenerateAuthURLWithRedirect(state string, pkceCodes *PKCECo
 		return "", "", fmt.Errorf("PKCE codes are required")
 	}
 
-	scope := claudeOAuthAuthorizeScope
+	scope := ClaudeOAuthScope
 	if o != nil && o.authorizeScope != "" {
 		scope = o.authorizeScope
 	}

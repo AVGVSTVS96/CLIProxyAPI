@@ -135,13 +135,13 @@ func TestStartOAuthV8ClaudeUsesNativeAuthorizationParameters(t *testing.T) {
 	if got := parsed.Query().Get("state"); got != state {
 		t.Error("authorization URL did not preserve the generated state")
 	}
-	const wantScope = "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload"
+	const wantScope = "user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload"
 	if got := parsed.Query().Get("scope"); got != wantScope {
 		t.Errorf("authorization scope = %q, want %q", got, wantScope)
 	}
 }
 
-func TestStartOAuthV8ClaudeOmitsCreateAPIKeyScopeWhenDisabled(t *testing.T) {
+func TestStartOAuthV8ClaudeIncludesCreateAPIKeyScopeWhenEnabled(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	var probe *claudeAuthorizationProbe
 	originalFactory := newClaudeOAuthService
@@ -154,7 +154,7 @@ func TestStartOAuthV8ClaudeOmitsCreateAPIKeyScopeWhenDisabled(t *testing.T) {
 	handler := NewHandlerWithoutConfigFilePath(&config.Config{
 		AuthDir: t.TempDir(),
 		Claude: config.ClaudeConfig{
-			OAuthIncludeCreateAPIKey: new(false),
+			OAuthIncludeCreateAPIKey: new(true),
 		},
 	}, nil)
 	router := gin.New()
@@ -174,7 +174,7 @@ func TestStartOAuthV8ClaudeOmitsCreateAPIKeyScopeWhenDisabled(t *testing.T) {
 	if errParse != nil {
 		t.Fatalf("parse authorization URL: %v", errParse)
 	}
-	if got := parsed.Query().Get("scope"); got != claude.ClaudeOAuthScope {
-		t.Errorf("authorization scope = %q, want %q", got, claude.ClaudeOAuthScope)
+	if want := "org:create_api_key " + claude.ClaudeOAuthScope; parsed.Query().Get("scope") != want {
+		t.Errorf("authorization scope = %q, want %q", parsed.Query().Get("scope"), want)
 	}
 }

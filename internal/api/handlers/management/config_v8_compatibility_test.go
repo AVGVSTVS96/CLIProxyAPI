@@ -402,27 +402,27 @@ func TestConfigV8ClaudeOAuthIncludeCreateAPIKey(t *testing.T) {
 	}
 
 	putRec := httptest.NewRecorder()
-	router.ServeHTTP(putRec, httptest.NewRequest(http.MethodPut, "/v8/management/config/oauth/providers/claude/oauth-include-create-api-key", strings.NewReader("false")))
+	router.ServeHTTP(putRec, httptest.NewRequest(http.MethodPut, "/v8/management/config/oauth/providers/claude/oauth-include-create-api-key", strings.NewReader("true")))
 	if putRec.Code != http.StatusOK {
 		t.Fatalf("PUT status = %d, want 200: %s", putRec.Code, putRec.Body.String())
 	}
 
 	getField := httptest.NewRecorder()
 	router.ServeHTTP(getField, httptest.NewRequest(http.MethodGet, "/v8/management/config/oauth/providers/claude/oauth-include-create-api-key", nil))
-	if getField.Code != http.StatusOK || getField.Body.String() != "false" {
-		t.Fatalf("GET field = (%d, %s), want (200, false)", getField.Code, getField.Body.String())
+	if getField.Code != http.StatusOK || getField.Body.String() != "true" {
+		t.Fatalf("GET field = (%d, %s), want (200, true)", getField.Code, getField.Body.String())
 	}
 
 	getProvider := httptest.NewRecorder()
 	router.ServeHTTP(getProvider, httptest.NewRequest(http.MethodGet, "/v8/management/config/oauth/providers/claude", nil))
 	var providerBody map[string]any
-	if getProvider.Code != http.StatusOK || json.Unmarshal(getProvider.Body.Bytes(), &providerBody) != nil || providerBody["oauth-include-create-api-key"] != false {
-		t.Fatalf("GET provider = (%d, %s), want oauth-include-create-api-key=false", getProvider.Code, getProvider.Body.String())
+	if getProvider.Code != http.StatusOK || json.Unmarshal(getProvider.Body.Bytes(), &providerBody) != nil || providerBody["oauth-include-create-api-key"] != true {
+		t.Fatalf("GET provider = (%d, %s), want oauth-include-create-api-key=true", getProvider.Code, getProvider.Body.String())
 	}
 
 	loaded, errLoad := config.LoadConfig(file)
-	if errLoad != nil || loaded.Claude.OAuthIncludeCreateAPIKeyEnabled() {
-		t.Fatalf("LoadConfig() = (%v, %v), want disabled", loaded, errLoad)
+	if errLoad != nil || !loaded.Claude.OAuthIncludeCreateAPIKeyEnabled() {
+		t.Fatalf("LoadConfig() = (%v, %v), want enabled", loaded, errLoad)
 	}
 	data, errRead := os.ReadFile(file)
 	if errRead != nil {
@@ -438,13 +438,13 @@ func TestConfigV8ClaudeOAuthIncludeCreateAPIKey(t *testing.T) {
 		t.Fatalf("DELETE status = %d, want 200: %s", delRec.Code, delRec.Body.String())
 	}
 	reloaded, errReload := config.LoadConfig(file)
-	if errReload != nil || !reloaded.Claude.OAuthIncludeCreateAPIKeyEnabled() {
-		t.Fatalf("reloaded after delete = (%v, %v), want default enabled", reloaded, errReload)
+	if errReload != nil || reloaded.Claude.OAuthIncludeCreateAPIKeyEnabled() {
+		t.Fatalf("reloaded after delete = (%v, %v), want default disabled", reloaded, errReload)
 	}
 
 	// Root PATCH with {"oauth":{"providers":{"claude":null}}} must also reset oauth-include-create-api-key.
 	putAgain := httptest.NewRecorder()
-	router.ServeHTTP(putAgain, httptest.NewRequest(http.MethodPut, "/v8/management/config/oauth/providers/claude/oauth-include-create-api-key", strings.NewReader("false")))
+	router.ServeHTTP(putAgain, httptest.NewRequest(http.MethodPut, "/v8/management/config/oauth/providers/claude/oauth-include-create-api-key", strings.NewReader("true")))
 	if putAgain.Code != http.StatusOK {
 		t.Fatalf("PUT again status = %d, want 200: %s", putAgain.Code, putAgain.Body.String())
 	}
@@ -454,7 +454,7 @@ func TestConfigV8ClaudeOAuthIncludeCreateAPIKey(t *testing.T) {
 		t.Fatalf("root PATCH null status = %d, want 200: %s", patchNull.Code, patchNull.Body.String())
 	}
 	afterNull, errAfterNull := config.LoadConfig(file)
-	if errAfterNull != nil || !afterNull.Claude.OAuthIncludeCreateAPIKeyEnabled() {
-		t.Fatalf("after root PATCH null = (%v, %v), want default enabled", afterNull, errAfterNull)
+	if errAfterNull != nil || afterNull.Claude.OAuthIncludeCreateAPIKeyEnabled() {
+		t.Fatalf("after root PATCH null = (%v, %v), want default disabled", afterNull, errAfterNull)
 	}
 }

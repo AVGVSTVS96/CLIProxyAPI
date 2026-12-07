@@ -139,7 +139,8 @@ type ClaudeConfig struct {
 	SessionDatePinDays *int `yaml:"session-date-pin-days" json:"session-date-pin-days"`
 	// OAuthIncludeCreateAPIKey controls whether new Claude OAuth authorization
 	// URLs request the org:create_api_key scope in addition to ClaudeOAuthScope.
-	// Nil defaults to true to match native Claude Code.
+	// Nil defaults to false so sign-ins request only the user:* scopes; set true
+	// to match native Claude Code.
 	OAuthIncludeCreateAPIKey *bool `yaml:"oauth-include-create-api-key,omitempty" json:"oauth-include-create-api-key,omitempty"`
 	// Cloak configures provider-wide defaults for cloaked Claude requests
 	// (such as entrypoint flavor and optional top-level system-prompt prefix).
@@ -167,7 +168,7 @@ type ClaudeCloakDefaults struct {
 // OAuthIncludeCreateAPIKeyEnabled reports whether Claude OAuth authorization
 // requests should include the org:create_api_key scope.
 func (c *ClaudeConfig) OAuthIncludeCreateAPIKeyEnabled() bool {
-	return c == nil || c.OAuthIncludeCreateAPIKey == nil || *c.OAuthIncludeCreateAPIKey
+	return c != nil && c.OAuthIncludeCreateAPIKey != nil && *c.OAuthIncludeCreateAPIKey
 }
 
 // DefaultClaudeSessionDatePinDays is the session date pin retention applied
