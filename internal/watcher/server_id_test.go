@@ -162,7 +162,8 @@ func TestWatcherStartReloadsServerIDAndTracksCommittedSource(t *testing.T) {
 		t.Fatal(errRead)
 	}
 	saved, errSaved := config.ParseConfigBytes(onDisk.Bytes())
-	if errSaved != nil || saved.ServerID != regenerated.ServerID || regenerated.SourceHash != onDisk.SourceHash() || !bytes.HasSuffix(onDisk.Bytes(), []byte(suffix)) {
+	// A generated ID stays process-local: the reload must not write it back.
+	if errSaved != nil || saved.ServerID != "" || regenerated.SourceHash != onDisk.SourceHash() || string(onDisk.Bytes()) != prefix+suffix {
 		t.Fatalf("reload mismatch: cfg=%q hash=%q, disk=%q, error=%v", regenerated.ServerID, regenerated.SourceHash, onDisk.Bytes(), errSaved)
 	}
 }

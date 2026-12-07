@@ -3,11 +3,11 @@
 `server.server-id` identifies a deployment and is not emitted by `Config` JSON.
 An explicit value must be a nonzero hyphenated UUID; startup trims whitespace
 and persists lowercase. Missing, null, and blank values produce a random UUIDv4
-on the first valid load. Adding the ID alone does not migrate a legacy file. If
-startup can read but not write the file, it uses a process-local ID for that
-file and reuses it on subsequent loads. If the same file becomes writable, the
-next load persists that ID. Set an explicit value when a read-only deployment
-needs a stable ID across process restarts.
+on the first valid load. Startup never writes a generated ID: it uses a
+process-local ID for that file and reuses it on subsequent loads, and a later
+management write persists it. Adding the ID alone does not migrate a legacy
+file. Set an explicit value when a deployment needs a stable ID across process
+restarts.
 
 The first YAML document supplies runtime configuration. The whole YAML stream
 must decode, and rewrites keep subsequent documents byte-for-byte. Optional

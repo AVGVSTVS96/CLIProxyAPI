@@ -180,20 +180,23 @@ func TestServerIDReadOnlyReuseAndPromotion(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg3, err := LoadConfig(path)
-	if err != nil || cfg3.ServerID != cfg.ServerID || !strings.Contains(readUploadTestConfig(t, path), cfg.ServerID) {
-		t.Fatalf("did not persist the same ID after file became writable: %v", err)
+	if err != nil || cfg3.ServerID != cfg.ServerID || readUploadTestConfig(t, path) != "port: 8317\n" {
+		t.Fatalf("writable startup changed the ID or wrote the file: %v", err)
 	}
-	promoted, err := ReadConfigFileSnapshot(path)
+	writable, err := ReadConfigFileSnapshot(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lookupEphemeralServerID(promoted.info) != "" {
-		t.Fatal("promotion did not retire the ephemeral ID")
+	if lookupEphemeralServerID(writable.info) != cfg.ServerID {
+		t.Fatal("writable startup did not keep the ephemeral ID")
 	}
 	const rotatedID = "8237fe4a-1419-4a20-8b39-77dbc44168cc"
-	rotated, err := WriteConfigFileCAS(path, promoted, []byte("port: 8317\nserver: {server-id: "+rotatedID+"}\n"))
+	rotated, err := WriteConfigFileCAS(path, writable, []byte("port: 8317\nserver: {server-id: "+rotatedID+"}\n"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if lookupEphemeralServerID(rotated.info) != "" {
+		t.Fatal("persisting an ID did not retire the ephemeral ID")
 	}
 	loaded, err := LoadConfig(path)
 	if err != nil || loaded.ServerID != rotatedID {
@@ -316,6 +319,21 @@ func TestServerIDAliasKeysBindAcrossRedefinitions(t *testing.T) {
 	}
 }
 
+func TestServerIDStartupDoesNotWriteConfig(t *testing.T) {
+	path := writeUploadTestConfig(t, "port: 8317\n")
+	first, err := LoadConfig(path)
+	if err != nil || first.ServerID == "" {
+		t.Fatalf("startup = %v", err)
+	}
+	second, err := LoadConfig(path)
+	if err != nil || second.ServerID != first.ServerID {
+		t.Fatalf("reload changed the process-local ID: %v", err)
+	}
+	if data := readUploadTestConfig(t, path); data != "port: 8317\n" {
+		t.Fatalf("startup wrote the config file: %q", data)
+	}
+}
+
 func TestServerIDSaveDoesNotMigrateLegacyConfig(t *testing.T) {
 	path := writeUploadTestConfig(t, "port: 8317\n")
 	cfg, err := LoadConfig(path)
@@ -330,7 +348,7 @@ func TestServerIDSaveDoesNotMigrateLegacyConfig(t *testing.T) {
 	if !strings.Contains(data, "\nport: 9443") && !strings.HasPrefix(data, "port: 9443\n") {
 		t.Fatalf("legacy port was moved: %s", data)
 	}
-	if strings.Contains(data, "config-version:") || !strings.Contains(data, cfg.ServerID) {
-		t.Fatalf("legacy save migrated the file or lost its identity: %s", data)
+	if strings.Contains(data, "config-version:") {
+		t.Fatalf("legacy save migrated the file: %s", data)
 	}
 }

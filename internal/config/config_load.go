@@ -70,7 +70,13 @@ func loadConfigFile(configFile string, optional, forUpload bool) (cfg *Config, s
 				}
 			}
 		}
-		prepared, errPrepare := prepareStartupConfig(data, parsed, forUpload)
+		// A local startup never writes a generated identity into the file; it
+		// stays process-local like the read-only path below.
+		persistedID := cfg.ServerID
+		if generated && !forUpload {
+			persistedID = ""
+		}
+		prepared, errPrepare := prepareStartupConfig(data, parsed, persistedID, forUpload)
 		if errPrepare != nil {
 			return errPrepare
 		}
@@ -87,6 +93,8 @@ func loadConfigFile(configFile string, optional, forUpload bool) (cfg *Config, s
 		}
 		if !generated {
 			forgetEphemeralServerID(file.snapshot.info)
+		} else if persistedID == "" && lookupEphemeralServerID(file.snapshot.info) == "" {
+			rememberEphemeralServerID(file.snapshot.info, cfg.ServerID)
 		}
 		if !forUpload {
 			cfg.sanitizeStartupConfig()
@@ -117,7 +125,7 @@ func PrepareConfigBytesForUploadWithOptional(data []byte, optional bool) ([]byte
 			return nil, errParse
 		}
 	}
-	return prepareStartupConfig(data, parsed, true)
+	return prepareStartupConfig(data, parsed, parsed.cfg.ServerID, true)
 }
 
 // IsPreparedConfigFromSeed reports whether prepared differs from seed only by
@@ -154,7 +162,7 @@ func VerifyConfigBytesForUpload(data []byte) error {
 	return verifyConfigUpload(parsed.docs, data)
 }
 
-func prepareStartupConfig(data []byte, parsed *startupConfig, forUpload bool) ([]byte, error) {
+func prepareStartupConfig(data []byte, parsed *startupConfig, id string, forUpload bool) ([]byte, error) {
 	secret := parsed.cfg.RemoteManagement.SecretKey
 	var hashed string
 	if secret != "" && !looksLikeBcrypt(secret) {
@@ -163,7 +171,7 @@ func prepareStartupConfig(data []byte, parsed *startupConfig, forUpload bool) ([
 		}
 		hashed = parsed.cfg.RemoteManagement.SecretKey
 	}
-	prepared, errPrepare := renderStartupConfig(data, parsed.docs, parsed.cfg.ServerID, hashed, true)
+	prepared, errPrepare := renderStartupConfig(data, parsed.docs, id, hashed, true)
 	if errPrepare != nil {
 		return nil, errPrepare
 	}
@@ -173,7 +181,7 @@ func prepareStartupConfig(data []byte, parsed *startupConfig, forUpload bool) ([
 		}
 		// Do not erase the evidence identifying a retained plaintext value.
 		// Otherwise a subsequent upload could mistake it for an unrelated value.
-		prepared, errPrepare = renderStartupConfig(data, parsed.docs, parsed.cfg.ServerID, "", false)
+		prepared, errPrepare = renderStartupConfig(data, parsed.docs, id, "", false)
 		if errPrepare != nil {
 			return nil, errPrepare
 		}
@@ -186,10 +194,13 @@ var managementSecretPaths = [][]string{{"management", "secret-key"}, {"remote-ma
 func renderStartupConfig(data []byte, docs []*yaml.Node, id, hashed string, clean bool) ([]byte, error) {
 	doc := deepCopyNode(docs[0])
 	root := doc.Content[0]
-	previous := effectiveConfigValue(root, serverIDPath...)
-	changed := previous == nil || previous.Value != id
-	if changed {
-		setConfigScalar(root, serverIDPath, id)
+	changed := false
+	if id != "" {
+		previous := effectiveConfigValue(root, serverIDPath...)
+		changed = previous == nil || previous.Value != id
+		if changed {
+			setConfigScalar(root, serverIDPath, id)
+		}
 	}
 	if hashed != "" {
 		path := managementSecretPaths[0]

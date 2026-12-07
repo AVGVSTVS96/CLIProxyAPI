@@ -633,7 +633,7 @@ func TestConfigV8DeletePreservesDocumentPresence(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "config.yaml")
 	raw := `# Keep document comment
 config-version: 8
-server: {port: 8317}
+server: {port: 8317, server-id: 2a4b8c1e-7f3d-4e2a-9b6c-1d5e8f0a3c7b}
 routing:
   retry:
     request-retry: 3

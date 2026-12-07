@@ -218,7 +218,7 @@ func TestConfigFilesystemAliasesShareSnapshotCAS(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks can require special privileges on Windows")
 	}
-	path := writeUploadTestConfig(t, "port: 8317\n")
+	path := writeUploadTestConfig(t, "port: 8317\nremote-management:\n  secret-key: plaintext-secret\n")
 	alias := filepath.Join(t.TempDir(), "alias.yaml")
 	if errLink := os.Symlink(path, alias); errLink != nil {
 		t.Fatal(errLink)
