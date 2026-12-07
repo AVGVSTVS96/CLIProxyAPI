@@ -1848,7 +1848,7 @@ func (s *SessionAffinitySelector) Trees() *cliproxysession.InMemorySessionTreeSt
 func (s *SessionAffinitySelector) Pick(ctx context.Context, provider, model string, opts cliproxyexecutor.Options, auths []*Auth) (*Auth, error) {
 	opts.EnsureMetadata()
 	auth, err := s.pick(ctx, provider, model, opts, auths)
-	if err != nil || auth == nil {
+	if err != nil || auth == nil || isCountTokensOperationMetadata(opts.Metadata) {
 		return auth, err
 	}
 	_, quota := s.fallback.(*QuotaSelector)

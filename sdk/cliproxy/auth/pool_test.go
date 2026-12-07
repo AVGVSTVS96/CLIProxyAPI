@@ -210,3 +210,30 @@ func TestSeatKeepsEachBindingOfASessionApart(t *testing.T) {
 		t.Fatalf("working on b = %d, want the one session counted once", working)
 	}
 }
+
+func TestCountTokensNeverSeatsOrMovesASession(t *testing.T) {
+	dir := resetPool(t)
+	selector := NewSessionAffinitySelector(&RoundRobinSelector{})
+	defer selector.Stop()
+	auths := []*Auth{poolAuth("a", 1, 1, time.Hour), poolAuth("b", 1, 1, time.Hour)}
+	headers := http.Header{"X-Claude-Code-Session-Id": []string{"51933568-42b8-4c8e-bc44-2bed00731a66"}}
+	pick := func(metadata map[string]any) string {
+		t.Helper()
+		got, err := selector.Pick(context.Background(), "claude", "claude-opus-5-5", cliproxyexecutor.Options{Headers: headers, Metadata: metadata}, auths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.ID
+	}
+	bound := pick(map[string]any{})
+	if counted := pick(map[string]any{countTokensOperationMetadataKey: true}); counted == bound {
+		t.Fatalf("count_tokens picked the bound %s; the test needs it on another account", bound)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, "attribution.ndjson"))
+	if lines := strings.Split(strings.TrimSpace(string(data)), "\n"); len(lines) != 1 {
+		t.Fatalf("attribution = %q, want only the session's start", lines)
+	}
+	if len(claudePool.sessions) != 1 {
+		t.Fatalf("seats = %d, want 1", len(claudePool.sessions))
+	}
+}
