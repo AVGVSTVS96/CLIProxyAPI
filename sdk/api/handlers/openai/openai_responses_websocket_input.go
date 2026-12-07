@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,11 +12,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/ojson"
 	"github.com/gorilla/websocket"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
-	"github.com/tidwall/gjson"
 )
 
 // responsesLocalInterrupt cancels an in-flight HTTP turn. A websocket upstream
@@ -150,7 +150,7 @@ func (s *responsesLocalInterrupt) takeClaimed() []byte {
 // readResponsesWebsocketInput is the only downstream reader. Interrupts are
 // handled immediately so they are not queued behind an active response.
 // The bounded queue backpressures clients instead of retaining unlimited input.
-func readResponsesWebsocketInput(ctx context.Context, cancel context.CancelCauseFunc, conn *websocket.Conn, interrupt func([]byte) error, local *responsesLocalInterrupt, writer *responsesWebsocketWriter, timeline websocketTimelineAppender, epoch *atomic.Uint64) (<-chan cliproxyexecutor.WebsocketInput, <-chan struct{}) {
+func readResponsesWebsocketInput(ctx context.Context, cancel context.CancelCauseFunc, conn *websocket.Conn, interrupt func([]byte) error, local *responsesLocalInterrupt, writer *responsesWebsocketWriter, timeline websocketTimelineAppender, epoch *atomic.Uint64, clientDisconnected *atomic.Bool) (<-chan cliproxyexecutor.WebsocketInput, <-chan struct{}) {
 	input := make(chan cliproxyexecutor.WebsocketInput, 16)
 	done := make(chan struct{})
 	go func() {
@@ -159,6 +159,9 @@ func readResponsesWebsocketInput(ctx context.Context, cancel context.CancelCause
 		for {
 			kind, payload, errRead := conn.ReadMessage()
 			if errRead != nil {
+				if clientDisconnected != nil && ctx.Err() == nil && (writer == nil || !writer.closing.Load()) {
+					clientDisconnected.Store(true)
+				}
 				cancel(errRead)
 				return
 			}
@@ -168,7 +171,7 @@ func readResponsesWebsocketInput(ctx context.Context, cancel context.CancelCause
 			}
 			// Control frames bypass response.create normalization. The original
 			// response_id, mode, and extension fields must reach upstream unchanged.
-			if json.Valid(payload) && gjson.GetBytes(payload, "type").String() == "response.interrupt" {
+			if json.Valid(payload) && ojson.GetBytesNoCopy(payload, "type").String() == "response.interrupt" {
 				appendResponsesInterruptDiagnostic(timeline, payload, "")
 				errInterrupt := interrupt(payload)
 				switch {
@@ -210,7 +213,7 @@ func appendResponsesInterruptDiagnostic(timeline websocketTimelineAppender, payl
 	}
 	// Hash client-controlled IDs and omit all arbitrary fields, including mode.
 	// Only correlation metadata is needed to diagnose control-frame timing.
-	idHash := sha256.Sum256([]byte(gjson.GetBytes(payload, "response_id").String()))
+	idHash := sha256.Sum256([]byte(ojson.GetBytesNoCopy(payload, "response_id").String()))
 	diagnostic := struct {
 		Type           string `json:"type"`
 		ResponseIDHash string `json:"response_id_hash"`
@@ -228,8 +231,8 @@ func appendResponsesInterruptDiagnostic(timeline websocketTimelineAppender, payl
 }
 
 func (h *OpenAIResponsesAPIHandler) forwardResponsesWebsocketInterrupt(ctx context.Context, sessionID string, payload []byte) error {
-	responseID := gjson.GetBytes(payload, "response_id")
-	if responseID.Type != gjson.String || strings.TrimSpace(responseID.String()) == "" {
+	responseID := ojson.GetBytesNoCopy(payload, "response_id")
+	if responseID.Type != ojson.String || strings.TrimSpace(responseID.String()) == "" {
 		return fmt.Errorf("response.interrupt requires response_id")
 	}
 	if h == nil || h.AuthManager == nil {

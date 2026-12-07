@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/tidwall/gjson"
+	"github.com/MoeForge/moego/ojson"
 )
 
 type grokSession struct {
@@ -42,41 +42,41 @@ func grokTurnNumber(e *Event) int64 {
 	return n
 }
 
-func tokenCount(v gjson.Result) bool {
-	return v.Type == gjson.Number && v.Num >= 0 && v.Num <= 9007199254740991 && v.Num == math.Trunc(v.Num)
+func tokenCount(v ojson.Result) bool {
+	return v.Type == ojson.Number && v.Num >= 0 && v.Num <= 9007199254740991 && v.Num == math.Trunc(v.Num)
 }
 
-func count(v gjson.Result) int64 {
+func count(v ojson.Result) int64 {
 	if tokenCount(v) {
 		return int64(v.Num)
 	}
 	return 0
 }
 
-func incompleteFlag(v gjson.Result) bool { return v.Exists() && v.Type != gjson.False }
+func incompleteFlag(v ojson.Result) bool { return v.Exists() && v.Type != ojson.False }
 
-func grokTimestamp(v gjson.Result) string {
+func grokTimestamp(v ojson.Result) string {
 	switch v.Type {
-	case gjson.Number:
+	case ojson.Number:
 		if v.Num > 1e11 {
 			return isoMillis(v.Num)
 		}
 		return isoMillis(v.Num * 1000)
-	case gjson.String:
+	case ojson.String:
 		return isoMillis(parseDate(v.Str))
 	}
 	return ""
 }
 
-func appendGrokUsage(parsed *parsedFile, usage gjson.Result, s *grokSession, turn int64, stamp, fallbackModel string) {
+func appendGrokUsage(parsed *parsedFile, usage ojson.Result, s *grokSession, turn int64, stamp, fallbackModel string) {
 	type row struct {
 		model string
-		value gjson.Result
+		value ojson.Result
 	}
 	var rows []row
 	modelUsage := usage.Get("modelUsage")
 	if modelUsage.IsObject() {
-		modelUsage.ForEach(func(key, value gjson.Result) bool {
+		modelUsage.ForEach(func(key, value ojson.Result) bool {
 			rows = append(rows, row{strings.Clone(key.Str), value})
 			return true
 		})
@@ -138,7 +138,7 @@ func appendGrokUsage(parsed *parsedFile, usage gjson.Result, s *grokSession, tur
 
 func parseGrokLedger(data []byte, s *grokSession) *parsedFile {
 	parsed := &parsedFile{SessionID: s.sessionID}
-	ledger := gjson.ParseBytes(data)
+	ledger := ojson.ParseBytes(data)
 	turns := ledger.Get("turns")
 	if !ledger.IsObject() || !turns.IsArray() || (text(ledger.Get("sessionId")) != "" && text(ledger.Get("sessionId")) != s.sessionID) {
 		parsed.Malformed++
@@ -166,17 +166,17 @@ func parseGrokUpdates(data []byte, s *grokSession) *parsedFile {
 		if len(bytes.TrimFunc(raw, jsSpace)) == 0 {
 			return
 		}
-		if !gjson.ValidBytes(raw) {
+		if !ojson.ValidBytes(raw) {
 			if complete {
 				parsed.Malformed++
 			}
 			return
 		}
-		record := gjson.ParseBytes(raw)
+		record := ojson.ParseBytes(raw)
 		params := record.Get("params")
 		update := params.Get("update")
 		if !record.IsObject() || !params.IsObject() || !update.IsObject() {
-			update = gjson.Result{}
+			update = ojson.Result{}
 		}
 		if m := text(update.Get("_meta").Get("modelId")); m != "" {
 			model = m
@@ -213,7 +213,7 @@ func parseGrokUpdates(data []byte, s *grokSession) *parsedFile {
 			return
 		}
 		if !usage.IsObject() {
-			usage = gjson.Parse("{}")
+			usage = ojson.Parse("{}")
 		}
 		replacement := &parsedFile{}
 		appendGrokUsage(replacement, usage, s, ordinal, stamp, model)
@@ -288,11 +288,11 @@ func (g *grokCache) collect(roots []string) ([]*parsedFile, []string) {
 				}
 			}
 			for _, directory := range subdirectories(group) {
-				summary := gjson.Result{}
+				summary := ojson.Result{}
 				summarySignature := "missing"
 				if file := filepath.Join(directory, "summary.json"); regularFile(file) {
-					if data, signature, ok := readBounded(file, 1<<20); ok && gjson.ValidBytes(data) {
-						summary, summarySignature = gjson.ParseBytes(data), signature
+					if data, signature, ok := readBounded(file, 1<<20); ok && ojson.ValidBytes(data) {
+						summary, summarySignature = ojson.ParseBytes(data), signature
 					}
 				}
 				s := &grokSession{
@@ -332,10 +332,10 @@ func (g *grokCache) collect(roots []string) ([]*parsedFile, []string) {
 						continue
 					}
 					data, _, ok := readBounded(file, 1<<20)
-					if !ok || !gjson.ValidBytes(data) {
+					if !ok || !ojson.ValidBytes(data) {
 						continue
 					}
-					meta := gjson.ParseBytes(data)
+					meta := ojson.ParseBytes(data)
 					childID := text(meta.Get("child_session_id"))
 					parentID := text(meta.Get("parent_session_id"))
 					if parentID == "" {
@@ -480,7 +480,7 @@ func (g *grokCache) parse(s *grokSession, file string, ledger bool, retained map
 	}
 	var parsed *parsedFile
 	if ledger {
-		if !gjson.ValidBytes(data) {
+		if !ojson.ValidBytes(data) {
 			return nil
 		}
 		parsed = parseGrokLedger(data, s)

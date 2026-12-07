@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
-	"github.com/tidwall/gjson"
 )
 
 type cacheWarmUpstream struct {
@@ -105,10 +105,10 @@ func TestCacheWarmTouchesBusySessionForOneToken(t *testing.T) {
 		t.Fatalf("want the request and repeated touches, got %d requests", len(bodies))
 	}
 	touch := bodies[1]
-	if gjson.Get(touch, "max_tokens").Int() != 1 || gjson.Get(touch, "stream").Bool() {
+	if ojson.Get(touch, "max_tokens").Int() != 1 || ojson.Get(touch, "stream").Bool() {
 		t.Fatalf("touch should ask for one token without streaming: %s", touch)
 	}
-	if gjson.Get(touch, "messages").Raw != gjson.Get(bodies[0], "messages").Raw {
+	if ojson.Get(touch, "messages").Raw != ojson.Get(bodies[0], "messages").Raw {
 		t.Fatalf("touch should replay the conversation unchanged")
 	}
 }
@@ -202,7 +202,7 @@ func TestCacheWarmKeepsTheMainConversationOverASideQuery(t *testing.T) {
 	time.Sleep(60 * time.Millisecond)
 
 	bodies := upstream.seen()
-	if len(bodies) < 3 || gjson.Get(bodies[2], "tools.#").Int() != 2 {
+	if len(bodies) < 3 || ojson.Get(bodies[2], "tools.#").Int() != 2 {
 		t.Fatalf("the touch should replay the main conversation, not the side query")
 	}
 }
@@ -314,7 +314,7 @@ func TestCacheWarmSessionsSurviveARestart(t *testing.T) {
 	if n := len(afterUpstream.seen()); n < 1 {
 		t.Fatalf("the next run should touch the saved session, got %d touches", n)
 	}
-	if gjson.Get(afterUpstream.seen()[0], "max_tokens").Int() != 1 {
+	if ojson.Get(afterUpstream.seen()[0], "max_tokens").Int() != 1 {
 		t.Fatalf("the next run should replay the saved conversation for one token")
 	}
 	sendCacheWarmTest(before, "")

@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
-	"github.com/tidwall/gjson"
 )
 
 const claudeIdentityVerificationBody = `{"type":"error","error":{"type":"invalid_request_error","message":"Identity verification is required to continue."}}`
@@ -26,10 +26,10 @@ func TestClassifyClaudeUpstreamError_IdentityVerificationIsAccountRefusal(t *tes
 	if !ok || status.StatusCode() != http.StatusForbidden {
 		t.Fatalf("status = %v, want 403", err)
 	}
-	if got := gjson.Get(err.Error(), "error.type").String(); got != "permission_error" {
+	if got := ojson.Get(err.Error(), "error.type").String(); got != "permission_error" {
 		t.Fatalf("error.type = %q, want permission_error", got)
 	}
-	if got := gjson.Get(err.Error(), "error.message").String(); got != "Identity verification is required to continue." {
+	if got := ojson.Get(err.Error(), "error.message").String(); got != "Identity verification is required to continue." {
 		t.Fatalf("error.message = %q, want upstream message kept", got)
 	}
 

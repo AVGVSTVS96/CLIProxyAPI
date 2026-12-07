@@ -13,7 +13,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/tidwall/gjson"
+	"github.com/MoeForge/moego/ojson"
 )
 
 // candidate is one parsed usage record before cross-file deduplication.
@@ -105,19 +105,19 @@ func readLines(r io.Reader, visit func(line []byte, number int, complete bool), 
 
 // parseRecords handles one log: each non-blank line must be a JSON object the visitor
 // accepts, or (when complete) it counts as malformed.
-func parseRecords(r io.Reader, parsed *parsedFile, visit func(record gjson.Result, line int) bool) error {
+func parseRecords(r io.Reader, parsed *parsedFile, visit func(record ojson.Result, line int) bool) error {
 	return readLines(r, func(raw []byte, number int, complete bool) {
 		raw = validUTF8(raw)
 		if len(bytes.TrimFunc(raw, jsSpace)) == 0 {
 			return
 		}
-		if !gjson.ValidBytes(raw) {
+		if !ojson.ValidBytes(raw) {
 			if complete {
 				parsed.Malformed++
 			}
 			return
 		}
-		record := gjson.Parse(unsafe.String(unsafe.SliceData(raw), len(raw)))
+		record := ojson.Parse(unsafe.String(unsafe.SliceData(raw), len(raw)))
 		if (!record.IsObject() || !visit(record, number)) && complete {
 			parsed.Malformed++
 		}
@@ -125,7 +125,7 @@ func parseRecords(r io.Reader, parsed *parsedFile, visit func(record gjson.Resul
 }
 
 // fields returns an object's members by name; a repeated key keeps its last value.
-func fields(r gjson.Result, names ...string) (out [12]gjson.Result) {
+func fields(r ojson.Result, names ...string) (out [12]ojson.Result) {
 	if !r.IsObject() {
 		return out
 	}
@@ -136,7 +136,7 @@ func fields(r gjson.Result, names ...string) (out [12]gjson.Result) {
 		}
 		for i, name := range names {
 			if key == name {
-				out[i] = gjson.Parse(value)
+				out[i] = ojson.Parse(value)
 			}
 		}
 	}
@@ -171,7 +171,7 @@ func (m *members) next() (string, string, bool) {
 	end, escaped := stringEnd(m.raw, m.i)
 	key := m.raw[m.i+1 : end-1]
 	if escaped {
-		key = gjson.Parse(m.raw[m.i:end]).Str
+		key = ojson.Parse(m.raw[m.i:end]).Str
 	}
 	m.i = end
 	m.skipSpace()
@@ -229,21 +229,21 @@ func valueEnd(s string, i int) int {
 	return len(s)
 }
 
-func isString(v gjson.Result, s string) bool { return v.Type == gjson.String && v.Str == s }
+func isString(v ojson.Result, s string) bool { return v.Type == ojson.String && v.Str == s }
 
 // text is a trimmed string value, copied out of the line buffer.
-func text(v gjson.Result) string {
-	if v.Type != gjson.String {
+func text(v ojson.Result) string {
+	if v.Type != ojson.String {
 		return ""
 	}
 	return strings.Clone(jsTrim(v.Str))
 }
 
-func hasNumber(v gjson.Result) bool {
-	return v.Type == gjson.Number && !math.IsInf(v.Num, 0) && !math.IsNaN(v.Num)
+func hasNumber(v ojson.Result) bool {
+	return v.Type == ojson.Number && !math.IsInf(v.Num, 0) && !math.IsNaN(v.Num)
 }
 
-func number(v gjson.Result) int64 {
+func number(v ojson.Result) int64 {
 	if !hasNumber(v) || v.Num <= 0 {
 		return 0
 	}
@@ -253,7 +253,7 @@ func number(v gjson.Result) int64 {
 	return int64(v.Num)
 }
 
-func modelName(v gjson.Result) string {
+func modelName(v ojson.Result) string {
 	if s := text(v); s != "" && s != "<synthetic>" {
 		return s
 	}
@@ -294,11 +294,11 @@ func tokenTotal(e *Event) int64 {
 
 // ordinalValue is the JSON value fallback ids hash: a numeric or non-empty string
 // ordinal, else the line number.
-func ordinalValue(ordinal gjson.Result, line int) any {
+func ordinalValue(ordinal ojson.Result, line int) any {
 	if hasNumber(ordinal) {
 		return ordinal.Num
 	}
-	if ordinal.Type == gjson.String && ordinal.Str != "" {
+	if ordinal.Type == ojson.String && ordinal.Str != "" {
 		return ordinal.Str
 	}
 	return line
@@ -308,14 +308,14 @@ func fallbackID(harness, session, stamp string, ordinal any) string {
 	return harness + ":metadata:" + sha256Hex(jsonArray(session, stamp, ordinal))
 }
 
-func timestamp(v gjson.Result) string {
+func timestamp(v ojson.Result) string {
 	switch v.Type {
-	case gjson.Number:
+	case ojson.Number:
 		if v.Num > 1e11 {
 			return isoMillis(v.Num)
 		}
 		return isoMillis(v.Num * 1000)
-	case gjson.String:
+	case ojson.String:
 		return isoMillis(parseDate(jsTrim(v.Str)))
 	}
 	return ""
@@ -343,7 +343,7 @@ func parseClaude(r io.Reader, file string) (*parsedFile, error) {
 	empty := map[string]emptyRequest{}
 	var emptyOrder []string
 	title := ""
-	err := parseRecords(r, parsed, func(record gjson.Result, line int) bool {
+	err := parseRecords(r, parsed, func(record ojson.Result, line int) bool {
 		f := fields(record, "type", "customTitle", "agentName", "message", "timestamp", "sessionId", "requestId",
 			"uuid", "ordinal", "cwd", "isSidechain", "entrypoint")
 		kind, message := f[0], f[3]
@@ -381,12 +381,12 @@ func parseClaude(r io.Reader, file string) (*parsedFile, error) {
 		default:
 			id = fallbackID("claude", session, stamp, ordinalValue(f[8], line))
 		}
-		sidechain := f[10].Type == gjson.True
+		sidechain := f[10].Type == ojson.True
 		cwd := strs.get(text(f[9]))
 		via := strs.get(text(f[11]))
 		parentTier := tierOf(usage, "")
 		firstEntry := len(parsed.Events)
-		appendUsage := func(usage gjson.Result, model gjson.Result, usageID string, advisor bool) {
+		appendUsage := func(usage ojson.Result, model ojson.Result, usageID string, advisor bool) {
 			u := fields(usage, "cache_creation", "output_tokens_details", "input_tokens", "output_tokens",
 				"cache_read_input_tokens", "cache_creation_input_tokens")
 			cache := fields(u[0], "ephemeral_1h_input_tokens", "ephemeral_5m_input_tokens")
@@ -491,7 +491,7 @@ func collapseRepeats(events []*candidate) []*candidate {
 }
 
 // tierOf is a Claude usage block's service tier; speed "fast" is priority.
-func tierOf(usage gjson.Result, fallback string) string {
+func tierOf(usage ojson.Result, fallback string) string {
 	u := fields(usage, "speed", "service_tier")
 	if isString(u[0], "fast") {
 		return "priority"
@@ -515,7 +515,7 @@ const (
 // codexTokens are Codex's seven counters, already passed through number().
 type codexTokens [7]int64
 
-func readCodexTokens(v gjson.Result) codexTokens {
+func readCodexTokens(v ojson.Result) codexTokens {
 	f := fields(v, "input_tokens", "cached_input_tokens", "cache_write_input_tokens", "cache_creation_input_tokens",
 		"output_tokens", "reasoning_output_tokens", "total_tokens")
 	var t codexTokens
@@ -537,7 +537,7 @@ func tokenDelta(current codexTokens, previous *codexTokens) codexTokens {
 	return delta
 }
 
-func codexModel(v gjson.Result) string {
+func codexModel(v ojson.Result) string {
 	f := fields(v, "model", "model_name", "metadata")
 	if s := text(f[0]); s != "" {
 		return s
@@ -552,7 +552,7 @@ type codexContext struct{ model, cwd, tier string }
 
 var uuidV7 = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
-func codexTaskStart(payload gjson.Result) (millis float64, precision float64, ok bool) {
+func codexTaskStart(payload ojson.Result) (millis float64, precision float64, ok bool) {
 	f := fields(payload, "started_at", "turn_id")
 	started := timestamp(f[0])
 	turnID := text(f[1])
@@ -614,10 +614,10 @@ func parseCodex(r io.Reader, file string) (*parsedFile, error) {
 	var historyStart *float64
 	copiedAncestry, inheritedTask := false, false
 	nativeStartLine := -1
-	beforeHistory := func(ordinal gjson.Result) bool {
+	beforeHistory := func(ordinal ojson.Result) bool {
 		return historyStart != nil && hasNumber(ordinal) && ordinal.Num < *historyStart
 	}
-	err := parseRecords(r, parsed, func(record gjson.Result, line int) bool {
+	err := parseRecords(r, parsed, func(record ojson.Result, line int) bool {
 		f := fields(record, "payload", "type", "timestamp", "ordinal")
 		payload, ordinal := f[0], f[3]
 		kind := text(f[1])
@@ -665,7 +665,7 @@ func parseCodex(r io.Reader, file string) (*parsedFile, error) {
 			if cwd := text(p[0]); cwd != "" {
 				ctx.cwd = strs.get(cwd)
 			}
-			if p[1].Type == gjson.String {
+			if p[1].Type == ojson.String {
 				ctx.tier = strs.get(text(p[1]))
 			}
 			if id := text(p[2]); id != "" {
@@ -693,7 +693,7 @@ func parseCodex(r io.Reader, file string) (*parsedFile, error) {
 				return true
 			}
 			if isString(p[0], "thread_settings_applied") {
-				if tier := p[2].Get("service_tier"); tier.Type == gjson.String {
+				if tier := p[2].Get("service_tier"); tier.Type == ojson.String {
 					ctx.tier = strs.get(text(tier))
 				}
 				return true
@@ -876,7 +876,7 @@ func parsePi(r io.Reader, file string) (*parsedFile, error) {
 	parsed := &parsedFile{SessionID: fileSession(file)}
 	strs := interner{}
 	cwd, model := "", "unknown"
-	err := parseRecords(r, parsed, func(record gjson.Result, line int) bool {
+	err := parseRecords(r, parsed, func(record ojson.Result, line int) bool {
 		f := fields(record, "type", "id", "parentSession", "timestamp", "cwd", "modelId", "message", "ordinal")
 		switch {
 		case isString(f[0], "session"):
@@ -929,7 +929,7 @@ func parsePi(r io.Reader, file string) (*parsedFile, error) {
 }
 
 // museTimestamp reads Muse's microsecond clock; other scales are normalized.
-func museTimestamp(v gjson.Result) string {
+func museTimestamp(v ojson.Result) string {
 	if !hasNumber(v) {
 		return timestamp(v)
 	}
@@ -983,8 +983,8 @@ func parseMuse(r io.Reader, file string) (*parsedFile, error) {
 	parsed.SessionID, parsed.ParentID = musePathIDs(file)
 	strs := interner{}
 	cwd, model := "", "unknown"
-	var visit func(record gjson.Result, line int, childPath string) bool
-	visit = func(record gjson.Result, line int, childPath string) bool {
+	var visit func(record ojson.Result, line int, childPath string) bool
+	visit = func(record ojson.Result, line int, childPath string) bool {
 		f := fields(record, "children", "stream", "payload", "payload_type", "recorded_at", "id", "sequence")
 		if f[0].IsArray() {
 			for index, child := range f[0].Array() {
@@ -1001,11 +1001,11 @@ func parseMuse(r io.Reader, file string) (*parsedFile, error) {
 				if childPath != "" {
 					next = childPath + ":" + childOrdinal
 				}
-				if !gjson.Valid(raw) {
+				if !ojson.Valid(raw) {
 					parsed.Malformed++
 					continue
 				}
-				inner := gjson.Parse(raw)
+				inner := ojson.Parse(raw)
 				if !inner.IsObject() || !visit(inner, line, next) {
 					parsed.Malformed++
 				}
@@ -1080,13 +1080,13 @@ func parseMuse(r io.Reader, file string) (*parsedFile, error) {
 		parsed.Events = append(parsed.Events, &candidate{Event: e})
 		return true
 	}
-	err := parseRecords(r, parsed, func(record gjson.Result, line int) bool { return visit(record, line, "") })
+	err := parseRecords(r, parsed, func(record ojson.Result, line int) bool { return visit(record, line, "") })
 	return parsed, err
 }
 
 // museSequence is fallbackId's ordinal when a top-level record has a non-numeric sequence.
-func museSequence(sequence gjson.Result, line int) any {
-	if sequence.Type == gjson.String && sequence.Str != "" {
+func museSequence(sequence ojson.Result, line int) any {
+	if sequence.Type == ojson.String && sequence.Str != "" {
 		return sequence.Str
 	}
 	return line

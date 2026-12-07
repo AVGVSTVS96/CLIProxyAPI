@@ -18,12 +18,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/fsnotify/fsnotify"
 	"github.com/gin-gonic/gin"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	log "github.com/sirupsen/logrus"
-	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 )
 
 // Claude's one-hour prompt cache lives an hour from its last read, and a read renews it.
@@ -210,7 +209,7 @@ func (w *cacheWarmer) arm(session string, entry *cacheWarmEntry) {
 // Claude Code's side queries, like a title or a prompt suggestion, carry the session's
 // header but few or none of its tools, and keep little of the conversation in the cache.
 func sideQuery(body, main []byte) bool {
-	return gjson.GetBytes(body, "tools.#").Int()*2 < gjson.GetBytes(main, "tools.#").Int()
+	return ojson.GetBytes(body, "tools.#").Int()*2 < ojson.GetBytes(main, "tools.#").Int()
 }
 
 func (w *cacheWarmer) touch(session string, due time.Time) {
@@ -322,11 +321,11 @@ func (w *cacheWarmer) restore() (int, error) {
 // send replays the conversation's last request for one output token, which reads its
 // whole prefix from the cache and so renews it, on the account the session is bound to.
 func (w *cacheWarmer) send(header http.Header, body []byte) (read, written int64, ok bool) {
-	body, err := sjson.SetBytes(body, "max_tokens", 1)
+	body, err := ojson.SetBytes(body, "max_tokens", 1)
 	if err != nil {
 		return 0, 0, false
 	}
-	if body, err = sjson.SetBytes(body, "stream", false); err != nil {
+	if body, err = ojson.SetBytes(body, "stream", false); err != nil {
 		return 0, 0, false
 	}
 
@@ -340,7 +339,7 @@ func (w *cacheWarmer) send(header http.Header, body []byte) (read, written int64
 	if response.Code != http.StatusOK {
 		return 0, 0, false
 	}
-	usage := gjson.GetBytes(response.Body.Bytes(), "usage")
+	usage := ojson.GetBytes(response.Body.Bytes(), "usage")
 	return usage.Get("cache_read_input_tokens").Int(), usage.Get("cache_creation_input_tokens").Int(), true
 }
 
