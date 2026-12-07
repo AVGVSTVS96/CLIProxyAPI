@@ -108,8 +108,9 @@ server:
   # Local bbolt settings (disabled/path/sync-mode/sync-interval/ttl-refresh-threshold)
   # are ignored when Home mode is enabled.
   kv-store:
-    # Disable local bbolt KV persistence and fall back to in-memory maps (default: false).
-    disabled: false
+    # Disable local bbolt KV persistence and fall back to in-memory maps (default: true).
+    # Set false to persist caches, device profiles and session date pins to disk.
+    disabled: true
     # File path for the bbolt database (default: "<auth-dir>/kv.db" when empty).
     path: ""
     # Global TTL for cached thought signatures and Antigravity thought-signature ownership leases
@@ -635,7 +636,7 @@ upstream:
     server-side-fallback: false
 
     # Days to retain the cloaked currentDate pin per session in in-memory mode
-    # (server.kv-store.disabled: true without Home), so an idle gap or a credential
+    # (the default: server.kv-store.disabled without Home), so an idle gap or a credential
     # switch cannot re-anchor the date and invalidate earlier thinking signatures and the
     # prompt cache. Default 7; an explicit 0 keeps the continuity-scoped pin (1h lifetime).
     # When a KV store (local bbolt or Home KV) is active, session date pins are persisted

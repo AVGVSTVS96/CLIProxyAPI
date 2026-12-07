@@ -130,8 +130,8 @@ type ClaudeConfig struct {
 	// explicitly configured by the caller or payload rules.
 	ServerSideFallback bool `yaml:"server-side-fallback" json:"server-side-fallback"`
 	// SessionDatePinDays retains the cloaked currentDate pin per session for
-	// this many days in in-memory mode (server.kv-store.disabled: true without
-	// Home), independently of continuity expiry and credential switches. A nil
+	// this many days in in-memory mode (the default without Home),
+	// independently of continuity expiry and credential switches. A nil
 	// value (unset) defaults to 7 days; an explicit 0 keeps the
 	// continuity-scoped pin (1h lifetime). When a KV store (local bbolt or Home
 	// KV) is active, session date pins are persisted permanently and
@@ -547,7 +547,7 @@ const (
 // and global cache retention defaults.
 type KVStoreConfig struct {
 	// Disabled turns off the local bbolt KV store when true (fallback to in-memory).
-	// Defaults to false (bbolt enabled by default in non-Home mode).
+	// Defaults to true; set false to enable bbolt in non-Home mode.
 	Disabled bool `yaml:"disabled" json:"disabled"`
 
 	// Path is the file system path to the bbolt database file.

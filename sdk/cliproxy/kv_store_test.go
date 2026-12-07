@@ -245,3 +245,21 @@ func TestServiceApplyKVStoreConfig_AppliesSyncAndTTLRefreshOptions(t *testing.T)
 			boltPeriodic.SyncMode(), boltPeriodic.SyncInterval(), boltPeriodic.TTLRefreshThreshold())
 	}
 }
+
+func TestServiceApplyKVStoreConfig_ParsedDefaultStaysInMemory(t *testing.T) {
+	t.Cleanup(func() { _ = kvstore.ShutdownLocal() })
+	authDir := t.TempDir()
+	cfg, errParse := config.ParseConfigBytes([]byte("config-version: 8\noauth:\n  auth-dir: " + authDir + "\n"))
+	if errParse != nil {
+		t.Fatalf("ParseConfigBytes() error = %v", errParse)
+	}
+	if errApply := (&Service{}).applyKVStoreConfig(cfg); errApply != nil {
+		t.Fatalf("applyKVStoreConfig() error = %v", errApply)
+	}
+	if client, active, errClient := kvstore.CurrentKVClient(); client != nil || active || errClient != nil {
+		t.Fatalf("CurrentKVClient(default) = %v, %v, %v; want in-memory fallback", client, active, errClient)
+	}
+	if _, errStat := os.Stat(filepath.Join(authDir, config.DefaultKVStorePath)); !os.IsNotExist(errStat) {
+		t.Fatalf("default config created %s: %v", config.DefaultKVStorePath, errStat)
+	}
+}

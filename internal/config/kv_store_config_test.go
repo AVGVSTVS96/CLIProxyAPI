@@ -48,13 +48,20 @@ func TestParseConfigBytes_ServerKVStoreV8AndLegacy(t *testing.T) {
 func TestParseConfigBytes_ServerKVStoreDefaultsAndEffectivePath(t *testing.T) {
 	wantDefaultAuthPath := filepath.Join(DefaultAuthDir, DefaultKVStorePath)
 
-	// Omitted kv-store section defaults to Disabled=false and Path="" (resolving to <auth-dir>/kv.db).
+	// Omitted kv-store section defaults to Disabled=true and Path="" (resolving to <auth-dir>/kv.db).
 	omittedCfg, errOmitted := ParseConfigBytes([]byte("config-version: 8\nserver:\n  port: 8317\n"))
 	if errOmitted != nil {
 		t.Fatalf("ParseConfigBytes(omitted) error = %v", errOmitted)
 	}
-	if omittedCfg.KVStore.Disabled || omittedCfg.KVStore.Path != "" {
-		t.Fatalf("omittedCfg.KVStore = %+v, want {Disabled:false Path:\"\"}", omittedCfg.KVStore)
+	if !omittedCfg.KVStore.Disabled || omittedCfg.KVStore.Path != "" {
+		t.Fatalf("omittedCfg.KVStore = %+v, want {Disabled:true Path:\"\"}", omittedCfg.KVStore)
+	}
+	enabledCfg, errEnabled := ParseConfigBytes([]byte("config-version: 8\nserver:\n  kv-store:\n    disabled: false\n"))
+	if errEnabled != nil {
+		t.Fatalf("ParseConfigBytes(enabled) error = %v", errEnabled)
+	}
+	if enabledCfg.KVStore.Disabled {
+		t.Fatal("explicit server.kv-store.disabled: false must enable the local KV store")
 	}
 	if got := omittedCfg.KVStore.EffectivePath(); got != DefaultKVStorePath {
 		t.Fatalf("omittedCfg.KVStore.EffectivePath() = %q, want %q", got, DefaultKVStorePath)
@@ -78,8 +85,8 @@ func TestParseConfigBytes_ServerKVStoreDefaultsAndEffectivePath(t *testing.T) {
 	if errExplicitPath != nil {
 		t.Fatalf("ParseConfigBytes(explicit path) error = %v", errExplicitPath)
 	}
-	if explicitPathCfg.KVStore.Disabled || explicitPathCfg.KVStore.Path != "/var/data/custom.db" {
-		t.Fatalf("explicitPathCfg.KVStore = %+v, want {Disabled:false Path:/var/data/custom.db}", explicitPathCfg.KVStore)
+	if !explicitPathCfg.KVStore.Disabled || explicitPathCfg.KVStore.Path != "/var/data/custom.db" {
+		t.Fatalf("explicitPathCfg.KVStore = %+v, want {Disabled:true Path:/var/data/custom.db}", explicitPathCfg.KVStore)
 	}
 	if got := explicitPathCfg.EffectiveKVStorePath(); got != "/var/data/custom.db" {
 		t.Fatalf("explicitPathCfg.EffectiveKVStorePath() = %q, want /var/data/custom.db", got)
