@@ -5,7 +5,7 @@
 set -euo pipefail
 url=${1:?usage: scripts/check <url> [ip]}
 settings=~/.claude/settings.json
-token=${ANTHROPIC_AUTH_TOKEN:-$(jq -r '.env.ANTHROPIC_AUTH_TOKEN // empty' "$settings")}
+token=${ANTHROPIC_AUTH_TOKEN:-$(sh -c "$(jq -r '.apiKeyHelper // empty' "$settings")")}
 headers=${ANTHROPIC_CUSTOM_HEADERS:-$(jq -r '.env.ANTHROPIC_CUSTOM_HEADERS // empty' "$settings")}
 args=(-sS --max-time 60 -H "Authorization: Bearer $token" -H 'anthropic-version: 2023-06-01' -H 'content-type: application/json')
 [ -n "$headers" ] && args+=(-H "$headers")
